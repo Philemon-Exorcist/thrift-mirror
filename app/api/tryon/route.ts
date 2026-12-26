@@ -17,13 +17,14 @@ export async function POST(req: Request) {
   const { count } = await a.from("tryons").select("*", { count: "exact", head: true });
   try {
     if ((count ?? 0) > Number(process.env.MAX_LIVE_TRYONS ?? 12)) throw new Error("cap");
-    const body = new FormData();
-    body.set("file", photo, "me.jpg");
-    const up = await clothsy("/images", { method: "POST", body });
-    const t = await clothsy("/tryons", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": row.id },
-      body: JSON.stringify({ personImageId: up.id, garmentImageUrl: item.image_url, title: item.title, consent: true }),
+    const api = clothsy();
+    const up = await api.images.upload(photo, { filename: "me.jpg" });
+    const t = await api.tryons.create({
+      person: { imageId: up.id },
+      garment: { url: item.image_url },
+      title: item.title.slice(0, 120),
+      consent: true,
+      idempotencyKey: row.id,
     });
     await a.from("tryons").update({ clothsy_id: t.id }).eq("id", row.id);
     return Response.json({ id: t.id, status: "pending" });
