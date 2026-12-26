@@ -1,2 +1,22 @@
-# thrift-mirror
-Try on one-of-a-kind thrift pieces with AI, then hold them for 30 minutes while you pay. A PWA for small sellers, built with Next.js, Supabase and the Clothsy AI try-on API.
+# Thrift Mirror
+
+**Try it on. Hold it. Pay the seller.**
+
+Thrift pieces usually exist only once. Buyers can't see how an item
+looks on them, and sellers risk promising it to two people.
+
+Thrift Mirror gives a seller one shop link to share on WhatsApp or
+Instagram. Buyers try an item on with AI, then lock it for 30 minutes
+while they pay. No app install and no buyer account.
+
+## Features
+- AI virtual try-on powered by Clothsy AI
+- 30-minute hold that only one buyer can win
+- Seller dashboard to add items, confirm payment or release a hold
+- Installable PWA with an offline screen
+- Mock mode for development without spending credits
+
+## Stack
+Next.js, TypeScript, Supabase
+
+Built for HackTheFashion Global'26, Try-On Commerce track.
