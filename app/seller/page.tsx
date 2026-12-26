@@ -187,30 +187,72 @@ export default function Seller() {
     </main>;
   }
 
-  return <main>
-    <h1>{shop?.name ?? "Seller"}</h1>
-    {note && <p role="status">{note}</p>}
-    <button className="text-button" type="button" onClick={signOut} disabled={authBusy}>Sign out</button>
-    {!shop ? <form onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
-      <label>Shop name<input name="name" required /></label><label>WhatsApp number<input name="wa" type="tel" required /></label><button>Open shop</button>
-    </form> : <>
-      <button onClick={() => { navigator.clipboard.writeText(`${location.origin}/s/${shop.id}`); setNote("Link copied"); }}>Copy shop link</button>
-      <form onSubmit={e => submit(e, async f => {
-        const path = `${uid}/${crypto.randomUUID()}.jpg`;
-        const up = await sb.storage.from("items").upload(path, await shrink(f.get("photo") as File), { contentType: "image/jpeg" });
-        if (up.error) return up;
-        return await sb.from("items").insert({ shop_id: shop.id, title: f.get("title"), price: Number(f.get("price")), image_url: sb.storage.from("items").getPublicUrl(path).data.publicUrl });
-      }, "Item added")}>
-        <label>Photo<input name="photo" type="file" accept="image/*" required /></label>
-        <label>Title<input name="title" required /></label>
-        <label>Price in naira<input name="price" type="number" min="1" required /></label>
-        <button>Add item</button>
+  return <main className="seller-dashboard">
+    <header className="dashboard-nav">
+      <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
+      <button className="dashboard-signout" type="button" onClick={signOut} disabled={authBusy}>Sign out <span aria-hidden="true">↗</span></button>
+    </header>
+    {note && <p className="dashboard-message" role="status">{note}</p>}
+    {!shop ? <section className="setup-shell">
+      <p className="section-eyebrow"><span /> FIRST THINGS FIRST</p>
+      <h1>Let&apos;s make a home for your finds.</h1>
+      <p>Give your shop a name and a way for buyers to reach you.</p>
+      <form className="seller-form" onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
+        <label>Shop name<input name="name" placeholder="The Sunday Rail" required /></label>
+        <label>WhatsApp number<input name="wa" type="tel" autoComplete="tel" placeholder="Your number" required /></label>
+        <button className="button-primary">Open your shop <span aria-hidden="true">↗</span></button>
       </form>
-      {items.map(i => { const h = holds.find(x => x.id === i.held_by); return <div className="row" key={i.id}>
-        <img src={i.image_url} alt="" />
-        <div><b>{i.title}</b><p>{state(i)}{h && !i.sold ? `: ${h.name}, ${h.phone}${state(i) === "Available" ? " (expired)" : ""}` : ""}</p>
-          {!i.sold && <button onClick={() => act(i, "paid")}>Paid</button>} {!i.sold && i.held_by && <button onClick={() => act(i, "release")}>Release</button>}
-        </div></div>; })}
+    </section> : <>
+      <section className="dashboard-heading">
+        <div>
+          <p className="section-eyebrow"><span /> SELLER STUDIO <span className="auth-eyebrow-divider">/</span> YOUR RAIL</p>
+          <h1>{shop.name}</h1>
+          <p>One-of-one pieces, ready for their next chapter.</p>
+        </div>
+        <button className="button-primary" type="button" onClick={() => { navigator.clipboard.writeText(`${location.origin}/s/${shop.id}`); setNote("Link copied"); }}>
+          Copy shop link <span aria-hidden="true">↗</span>
+        </button>
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="inventory-compose">
+          <div className="dashboard-section-heading"><span className="interaction-index">+</span><div><h2>Add to the rail</h2><p>Each piece gets one chance to be found.</p></div></div>
+          <form className="seller-form" onSubmit={e => submit(e, async f => {
+            const path = `${uid}/${crypto.randomUUID()}.jpg`;
+            const up = await sb.storage.from("items").upload(path, await shrink(f.get("photo") as File), { contentType: "image/jpeg" });
+            if (up.error) return up;
+            return await sb.from("items").insert({ shop_id: shop.id, title: f.get("title"), price: Number(f.get("price")), image_url: sb.storage.from("items").getPublicUrl(path).data.publicUrl });
+          }, "Item added")}>
+            <label>Photo<input name="photo" type="file" accept="image/*" required /></label>
+            <label>Piece name<input name="title" placeholder="What makes it special?" required /></label>
+            <label>Price in naira<input name="price" type="number" min="1" placeholder="0" required /></label>
+            <button className="button-primary">Add piece <span aria-hidden="true">↗</span></button>
+          </form>
+        </section>
+
+        <section className="seller-inventory">
+          <div className="inventory-heading">
+            <div><p className="section-eyebrow"><span /> YOUR COLLECTION</p><h2>On the rail</h2></div>
+            <span className="item-count">{items.length} {items.length === 1 ? "PIECE" : "PIECES"}</span>
+          </div>
+          {!items.length && <div className="inventory-empty"><span aria-hidden="true">✳</span><h3>Your rail is waiting.</h3><p>Add your first one-of-one piece to get started.</p></div>}
+          <div className="inventory-list">{items.map(i => {
+            const h = holds.find(x => x.id === i.held_by);
+            return <article className="inventory-item" key={i.id}>
+              <img src={i.image_url} alt="" />
+              <div className="inventory-item-info">
+                <span className={`product-status status-${state(i).toLowerCase().replace(" ", "-")}`}><span />{state(i)}</span>
+                <h3>{i.title}</h3>
+                <p>₦{i.price.toLocaleString()}{h && !i.sold ? ` · ${h.name}, ${h.phone}${state(i) === "Available" ? " (expired)" : ""}` : ""}</p>
+                {!i.sold && <div className="inventory-actions">
+                  <button type="button" onClick={() => act(i, "paid")}>Paid</button>
+                  {i.held_by && <button type="button" className="release-action" onClick={() => act(i, "release")}>Release</button>}
+                </div>}
+              </div>
+            </article>;
+          })}</div>
+        </section>
+      </div>
     </>}
   </main>;
 }

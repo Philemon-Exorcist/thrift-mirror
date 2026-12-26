@@ -20,7 +20,7 @@ export default function Home() {
         <p className="home-caption">A SMALLER, MORE PERSONAL WAY TO FIND YOUR NEXT FAVOURITE.</p>
       </div>
 
-      <div className="home-art" aria-label="A one-of-one thrift tag illustration">
+      <div className="home-art" role="img" aria-label="A one-of-one thrift tag illustration">
         <div className="art-orbit art-orbit-one" />
         <div className="art-orbit art-orbit-two" />
         <div className="art-sun" />
