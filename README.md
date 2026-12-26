@@ -20,3 +20,6 @@ while they pay. No app install and no buyer account.
 Next.js, TypeScript, Supabase
 
 Built for HackTheFashion Global'26, Try-On Commerce track.
+
+## Privacy
+Buyer photos are forwarded to Clothsy AI and are not stored by this app. Buyer names and numbers are visible only to the shop owner. Adults only.
