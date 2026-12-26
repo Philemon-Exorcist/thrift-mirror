@@ -144,19 +144,54 @@ export default function Seller() {
     load();
   }
 
+  if (!uid) {
+    return <main className="seller-auth">
+      <section className="auth-story">
+        <a className="auth-brand" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
+        <div className="auth-story-copy">
+          <p className="auth-eyebrow"><span /> SELLER STUDIO <span className="auth-eyebrow-divider">/</span> MADE FOR THE RARE FIND</p>
+          <h1>Good finds deserve a <em>second look.</em></h1>
+          <p className="auth-story-description">A thoughtful little corner for your one-of-one pieces. Set up your shop, share it with your people, and let them find their next favourite.</p>
+          <div className="auth-stamp" aria-hidden="true"><span>ONE</span><span>OF</span><span>ONE</span></div>
+        </div>
+        <p className="auth-story-foot">UNIQUE PIECES. NEW STORIES. YOUR SHOP.</p>
+      </section>
+
+      <section className="auth-panel" aria-labelledby="auth-title">
+        <div className="auth-panel-heading">
+          <p className="auth-kicker">{authMode === "sign-in" ? "WELCOME BACK" : "A GOOD PLACE TO START"}</p>
+          <h2 id="auth-title">{authMode === "sign-in" ? "Your shop awaits." : "Make it yours."}</h2>
+          <p>{authMode === "sign-in" ? "Sign in to pick up where you left off." : "Create your seller account and bring your finds to life."}</p>
+        </div>
+
+        {note && <p className="auth-message" role="status">{note}</p>}
+
+        <form className="auth-form" onSubmit={authenticate}>
+          <label>Email address<input name="email" type="email" placeholder="you@example.com" autoComplete="email" required /></label>
+          <label>Password<input name="password" type="password" placeholder={authMode === "sign-in" ? "Enter your password" : "At least 8 characters"} minLength={8} autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} required /></label>
+          {authMode === "sign-up" && <label>Confirm password<input name="confirmPassword" type="password" placeholder="Enter your password again" minLength={8} autoComplete="new-password" required /></label>}
+          <button className="auth-submit" type="submit" disabled={authBusy}>
+            {authBusy ? "Please wait..." : authMode === "sign-in" ? "Sign in" : "Create account"}
+            {!authBusy && <span aria-hidden="true">↗</span>}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {authMode === "sign-in" ? "New to Thrift Mirror?" : "Already have an account?"}
+          <button className="text-button auth-switch-action" type="button" disabled={authBusy} onClick={() => { setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); setNote(""); }}>
+            {authMode === "sign-in" ? "Create an account" : "Sign in"}
+          </button>
+        </p>
+        <a className="auth-home-link" href="/">← Back to Thrift Mirror</a>
+      </section>
+    </main>;
+  }
+
   return <main>
     <h1>{shop?.name ?? "Seller"}</h1>
     {note && <p role="status">{note}</p>}
-    {uid && <button className="text-button" type="button" onClick={signOut} disabled={authBusy}>Sign out</button>}
-    {!uid ? <form onSubmit={authenticate}>
-      <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-      <label>Password<input name="password" type="password" minLength={8} autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} required /></label>
-      {authMode === "sign-up" && <label>Confirm password<input name="confirmPassword" type="password" minLength={8} autoComplete="new-password" required /></label>}
-      <button type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : authMode === "sign-in" ? "Sign in" : "Create account"}</button>
-      <button className="text-button" type="button" disabled={authBusy} onClick={() => { setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); setNote(""); }}>
-        {authMode === "sign-in" ? "Create an account" : "Already have an account? Sign in"}
-      </button>
-    </form> : !shop ? <form onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
+    <button className="text-button" type="button" onClick={signOut} disabled={authBusy}>Sign out</button>
+    {!shop ? <form onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
       <label>Shop name<input name="name" required /></label><label>WhatsApp number<input name="wa" type="tel" required /></label><button>Open shop</button>
     </form> : <>
       <button onClick={() => { navigator.clipboard.writeText(`${location.origin}/s/${shop.id}`); setNote("Link copied"); }}>Copy shop link</button>
