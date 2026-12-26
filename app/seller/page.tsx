@@ -2,6 +2,32 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { db, shrink, state, type Item } from "@/lib/db";
 type Hold = { id: string; name: string; phone: string };
+type AuthMode = "sign-in" | "sign-up";
+
+function authErrorMessage(error: unknown, mode: AuthMode) {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  const name = error instanceof Error ? error.name : "";
+  const code = error && typeof error === "object" && "code" in error && typeof error.code === "string"
+    ? error.code.toLowerCase()
+    : "";
+
+  if (name === "AuthRetryableFetchError" || /network|failed to fetch|fetch failed|load failed/i.test(message)) {
+    return "Network error. Check your connection and try again.";
+  }
+  if (code === "weak_password" || name === "AuthWeakPasswordError" || message.includes("weak password")) {
+    return "Password is too weak. Use at least 8 characters and choose a stronger password.";
+  }
+  if (mode === "sign-up" && (code === "user_already_exists" || /already registered|already exists/i.test(message))) {
+    return "An account with this email already exists. Sign in instead.";
+  }
+  if (code === "email_not_confirmed" || message.includes("email not confirmed")) {
+    return "Confirm your email before signing in.";
+  }
+  if (mode === "sign-in" && (code === "invalid_credentials" || message.includes("invalid login credentials"))) {
+    return "Incorrect email or password.";
+  }
+  return mode === "sign-in" ? "Unable to sign in. Please try again." : "Unable to create your account. Please try again.";
+}
 
 export default function Seller() {
   const sb = useMemo(db, []);
@@ -10,6 +36,15 @@ export default function Seller() {
   const [items, setItems] = useState<Item[]>([]);
   const [holds, setHolds] = useState<Hold[]>([]);
   const [note, setNote] = useState("");
+  const [authMode, setAuthMode] = useState<AuthMode>("sign-in");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  function clearSellerState() {
+    setUid("");
+    setShop(undefined);
+    setItems([]);
+    setHolds([]);
+  }
 
   async function load(u = uid) {
     const { data: s } = await sb.from("shops").select("*").eq("owner", u).maybeSingle();
@@ -21,10 +56,78 @@ export default function Seller() {
     setHolds((await sb.from("holds").select("*").in("id", ids)).data ?? []);
   }
   useEffect(() => {
-    const { data } = sb.auth.onAuthStateChange((_, s) => { if (s) { setUid(s.user.id); setTimeout(() => load(s.user.id)); } });
+    const { data } = sb.auth.onAuthStateChange((_, s) => {
+      if (s) {
+        setUid(s.user.id);
+        setTimeout(() => load(s.user.id));
+      } else {
+        clearSellerState();
+      }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => { if (uid) { const t = setInterval(() => load(), 5000); return () => clearInterval(t); } }, [uid]);
+
+  async function authenticate(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fields = new FormData(form);
+    const email = String(fields.get("email")).trim();
+    const password = String(fields.get("password"));
+
+    if (password.length < 8) {
+      setNote("Password must be at least 8 characters.");
+      return;
+    }
+    if (authMode === "sign-up" && password !== String(fields.get("confirmPassword"))) {
+      setNote("Passwords do not match.");
+      return;
+    }
+
+    setAuthBusy(true);
+    setNote("");
+    try {
+      if (authMode === "sign-in") {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) setNote(authErrorMessage(error, authMode));
+      } else {
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${location.origin}/seller` },
+        });
+        if (error) {
+          setNote(authErrorMessage(error, authMode));
+        } else if (!data.session) {
+          setNote("Check your email to confirm your account.");
+        } else {
+          setNote("Account created.");
+          form.reset();
+        }
+      }
+    } catch (error) {
+      setNote(authErrorMessage(error, authMode));
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    setAuthBusy(true);
+    setNote("");
+    try {
+      const { error } = await sb.auth.signOut();
+      if (error) {
+        setNote("Unable to sign out. Please try again.");
+      } else {
+        clearSellerState();
+      }
+    } catch {
+      setNote("Network error. Check your connection and try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>, run: (f: FormData) => Promise<{ error: { message: string } | null }>, ok = "Saved") {
     e.preventDefault();
@@ -44,8 +147,15 @@ export default function Seller() {
   return <main>
     <h1>{shop?.name ?? "Seller"}</h1>
     {note && <p role="status">{note}</p>}
-    {!uid ? <form onSubmit={e => submit(e, f => sb.auth.signInWithOtp({ email: String(f.get("email")), options: { emailRedirectTo: location.origin + "/seller" } }), "Check your email for the sign-in link.")}>
-      <label>Email<input name="email" type="email" required /></label><button>Email me a link</button>
+    {uid && <button className="text-button" type="button" onClick={signOut} disabled={authBusy}>Sign out</button>}
+    {!uid ? <form onSubmit={authenticate}>
+      <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+      <label>Password<input name="password" type="password" minLength={8} autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} required /></label>
+      {authMode === "sign-up" && <label>Confirm password<input name="confirmPassword" type="password" minLength={8} autoComplete="new-password" required /></label>}
+      <button type="submit" disabled={authBusy}>{authBusy ? "Please wait..." : authMode === "sign-in" ? "Sign in" : "Create account"}</button>
+      <button className="text-button" type="button" disabled={authBusy} onClick={() => { setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); setNote(""); }}>
+        {authMode === "sign-in" ? "Create an account" : "Already have an account? Sign in"}
+      </button>
     </form> : !shop ? <form onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
       <label>Shop name<input name="name" required /></label><label>WhatsApp number<input name="wa" type="tel" required /></label><button>Open shop</button>
     </form> : <>
