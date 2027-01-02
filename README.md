@@ -19,6 +19,17 @@ while they pay. No app install and no buyer account.
 ## Stack
 Next.js, TypeScript, Supabase
 
+## Local setup
+
+Run `npm install` and `cp .env.example .env.local` from the project root.
+Fill in these values from your Supabase project in `.env.local`.
+
+- `NEXT_PUBLIC_SUPABASE_URL` holds the project URL.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` holds the public anon or publishable key.
+- `SUPABASE_SERVICE_ROLE_KEY` holds the server-only service role key for API routes.
+
+For a new project, run `supabase/schema.sql` in the Supabase SQL Editor to set up the tables, policies, and storage bucket. Start the app with `npm run dev` and open `/seller`. Restart the dev server after editing `.env.local`.
+
 Built for HackTheFashion Global'26, Try-On Commerce track.
 
 ## Privacy

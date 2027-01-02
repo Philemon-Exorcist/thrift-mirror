@@ -1,69 +1,55 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import "./landing.css";
+
+export const metadata: Metadata = {
+  title: "Thrift Mirror | Try on secondhand clothes",
+  description: "Open a seller’s wardrobe, try a thrift find on with your photo, and hold it while you arrange payment. Sellers can open their own wardrobe to share.",
+};
+
+const buyerSteps = [
+  { title: "Browse the wardrobe", text: "Open the link your seller shared. Browse the rail, check prices, and filter for available pieces." },
+  { title: "Try a piece on", text: "Choose a garment and upload your photo to see an AI preview of how it looks on you." },
+  { title: "Hold your find", text: "Reserve an available piece for 30 minutes while you arrange payment with the seller on WhatsApp." },
+];
+
 export default function Home() {
-  return <main className="home-page">
-    <header className="public-nav">
-      <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
+  return <main className="landing" id="top">
+    <header className="landing-header landing-width">
+      <a className="landing-wordmark" href="/">Thrift <i>Mirror</i></a>
       <nav aria-label="Main navigation">
-        <a href="#how-it-works">How it works</a>
-        <a className="nav-cta" href="/seller">Seller studio <span aria-hidden="true">↗</span></a>
+        <a href="#how-it-works">Buyer guide</a>
+        <a className="landing-studio-link" href="/seller">Seller Studio <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
 
-    <section className="home-hero">
-      <div className="home-copy">
-        <p className="section-eyebrow"><span /> ONE-OF-ONE LOOKS BETTER ON YOU</p>
-        <h1>Thrift is better when it <em>fits you.</em></h1>
-        <p className="home-intro">The pieces you find once should feel like they were waiting for you. Try one on, then hold it while you sort out the details.</p>
-        <div className="home-actions">
-          <a className="button-primary" href="/seller">Open your shop <span aria-hidden="true">↗</span></a>
-          <a className="button-secondary" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
+    <section className="landing-hero landing-width" aria-labelledby="landing-title">
+      <div className="landing-intro">
+        <h1 id="landing-title">Your thrift <em>fitting room.</em></h1>
+        <p>Step inside a seller’s wardrobe, try on a find with your photo, and hold it while you pay.</p>
+        <div className="landing-actions">
+          <a className="landing-button" href="/seller">Open your shop <span aria-hidden="true">↗</span></a>
+          <a className="landing-text-link" href="#how-it-works">How to try on <span aria-hidden="true">↓</span></a>
         </div>
-        <p className="home-caption">A SMALLER, MORE PERSONAL WAY TO FIND YOUR NEXT FAVOURITE.</p>
       </div>
-
-      <div className="home-art" role="img" aria-label="A one-of-one thrift tag illustration">
-        <div className="art-orbit art-orbit-one" />
-        <div className="art-orbit art-orbit-two" />
-        <div className="art-sun" />
-        <div className="art-hanger" aria-hidden="true"><span /></div>
-        <div className="art-tag">
-          <span className="art-tag-top">THRIFT / MIRROR</span>
-          <span className="art-tag-number">01<span>/</span>01</span>
-          <span className="art-tag-bottom">FOUND ONCE<br />WORN YOUR WAY</span>
-          <span className="art-tag-hole" />
-        </div>
-        <span className="art-note">THE RARE FIND<br />IS OUT THERE</span>
+      <div className="landing-photo">
+        <Image src="/wardrobe-editorial.webp" alt="A shopper looking through a rail of vintage clothes" fill priority sizes="(max-width: 760px) 100vw, (max-width: 1500px) 52vw, 720px" />
       </div>
     </section>
 
-    <section className="how-section" id="how-it-works">
-      <div className="how-heading">
-        <p className="section-eyebrow"><span /> THE GOOD PART</p>
-        <h2>Found it. <em>Felt it.</em> Held it.</h2>
-        <p>One easy little journey from a seller&apos;s rail to your new favourite.</p>
-      </div>
-      <div className="how-steps">
-        <article className="how-step">
-          <span className="step-number">01</span>
-          <h3>Find the one</h3>
-          <p>Browse a seller&apos;s hand-picked pieces. Every item is a one-off, so the one you love is the one.</p>
-        </article>
-        <article className="how-step">
-          <span className="step-number">02</span>
-          <h3>See it on you</h3>
-          <p>Try the piece on with a photo, then decide if it feels like yours.</p>
-        </article>
-        <article className="how-step">
-          <span className="step-number">03</span>
-          <h3>Keep it close</h3>
-          <p>Hold it for 30 minutes while you arrange payment directly with the seller.</p>
-        </article>
-      </div>
+    <section className="landing-guide landing-width" id="how-it-works" aria-labelledby="buyer-guide">
+      <h2 id="buyer-guide">Shopping a shared wardrobe</h2>
+      <ol className="landing-steps">
+        {buyerSteps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}
+      </ol>
     </section>
 
-    <footer className="home-footer">
-      <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
-      <p>Good finds deserve a second look.</p>
-      <a href="/seller">Make a seller account <span aria-hidden="true">↗</span></a>
-    </footer>
+    <section className="landing-sellers landing-width" aria-labelledby="seller-guide">
+      <div><h2 id="seller-guide">Have a rail of your own?</h2>
+        <p>Upload your pieces, set prices in naira, and share one wardrobe link. Manage holds and mark payments in Seller Studio.</p>
+      </div>
+      <a className="landing-button" href="/seller">Go to Seller Studio <span aria-hidden="true">↗</span></a>
+    </section>
+    <footer className="landing-footer landing-width"><span className="landing-wordmark">Thrift <i>Mirror</i></span><a href="#top">Back to top <span aria-hidden="true">↑</span></a></footer>
   </main>;
 }

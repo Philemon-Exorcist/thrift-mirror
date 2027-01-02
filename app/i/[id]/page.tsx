@@ -72,7 +72,7 @@ export default function ItemPage() {
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return <main className="item-page">
     <header className="public-nav item-nav">
-      <a className="item-back" href={`/s/${item.shop_id}`}><span aria-hidden="true">←</span> Back to shop</a>
+      <a className="item-back" href={`/s/${item.shop_id}`}><span aria-hidden="true">←</span> Back to wardrobe</a>
       <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
     </header>
     <div className="product-layout">

@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { db, shrink, state, type Item } from "@/lib/db";
-type Hold = { id: string; name: string; phone: string };
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { dbIfConfigured, shrink, state, type Item } from "@/lib/db";
+import Dashboard, { type ItemAction, type SellerHold, type SellerShop } from "./dashboard";
 type AuthMode = "sign-in" | "sign-up";
+type SellerData = { owner: string; shop: SellerShop | null; items: Item[]; holds: SellerHold[] };
 
 function authErrorMessage(error: unknown, mode: AuthMode) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -30,44 +32,96 @@ function authErrorMessage(error: unknown, mode: AuthMode) {
 }
 
 export default function Seller() {
-  const sb = useMemo(db, []);
+  const sb = useMemo(dbIfConfigured, []);
+  if (!sb) {
+    return <main className="route-empty">
+      <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
+      <section className="empty-card">
+        <h1>Seller Studio is unavailable.</h1>
+        <p>Seller sign-in requires a Supabase connection.</p>
+        {process.env.NODE_ENV === "development" && <p>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in <code>.env.local</code>, then restart the dev server.</p>}
+        <a className="button-primary" href="/">Back to Thrift Mirror <span aria-hidden="true">↗</span></a>
+      </section>
+    </main>;
+  }
+  return <SellerStudio sb={sb} />;
+}
+
+function SellerStudio({ sb }: { sb: SupabaseClient }) {
   const [uid, setUid] = useState("");
-  const [shop, setShop] = useState<{ id: string; name: string }>();
-  const [items, setItems] = useState<Item[]>([]);
-  const [holds, setHolds] = useState<Hold[]>([]);
+  const [sellerData, setSellerData] = useState<SellerData>();
+  const [loadError, setLoadError] = useState("");
+  const loadRequest = useRef<AbortController | null>(null);
   const [note, setNote] = useState("");
   const [authMode, setAuthMode] = useState<AuthMode>("sign-in");
   const [authBusy, setAuthBusy] = useState(false);
-  const [removingId, setRemovingId] = useState("");
+  const [formBusy, setFormBusy] = useState(false);
+  const [pending, setPending] = useState<{ id: string; action: ItemAction } | null>(null);
+  const data = sellerData?.owner === uid ? sellerData : undefined;
+  const shop = data?.shop;
 
   function clearSellerState() {
+    loadRequest.current?.abort();
     setUid("");
-    setShop(undefined);
-    setItems([]);
-    setHolds([]);
+    setSellerData(undefined);
+    setLoadError("");
+    setNote("");
   }
 
-  async function load(u = uid) {
-    const { data: s } = await sb.from("shops").select("*").eq("owner", u).maybeSingle();
-    if (!s) return;
-    setShop(s);
-    const { data } = await sb.from("items").select("*").eq("shop_id", s.id).order("created_at", { ascending: false });
-    setItems(data ?? []);
-    const ids = (data ?? []).map(i => i.held_by).filter(Boolean);
-    setHolds((await sb.from("holds").select("*").in("id", ids)).data ?? []);
-  }
+  const load = useCallback(async (owner: string) => {
+    loadRequest.current?.abort();
+    const request = new AbortController();
+    loadRequest.current = request;
+    const { signal } = request;
+    try {
+      const { data: shop, error } = await sb.from("shops").select("id,name").eq("owner", owner).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      let items: Item[] = [];
+      let holds: SellerHold[] = [];
+      if (shop) {
+        const [inventory, orders] = await Promise.all([
+          sb.from("items").select("*").eq("shop_id", shop.id).order("created_at", { ascending: false }).abortSignal(signal),
+          sb.from("holds").select("id,item_id,name,phone,items!inner(shop_id)").eq("items.shop_id", shop.id).abortSignal(signal),
+        ]);
+        if (inventory.error || orders.error) throw inventory.error ?? orders.error;
+        items = inventory.data ?? [];
+        holds = orders.data ?? [];
+      }
+      if (!signal.aborted) {
+        setSellerData({ owner, shop, items, holds });
+        setLoadError("");
+      }
+    } catch {
+      if (!signal.aborted) setLoadError("We couldn’t refresh your shop. Retrying shortly.");
+    }
+  }, [sb]);
+
   useEffect(() => {
     const { data } = sb.auth.onAuthStateChange((_, s) => {
       if (s) {
         setUid(s.user.id);
-        setTimeout(() => load(s.user.id));
       } else {
         clearSellerState();
       }
     });
     return () => data.subscription.unsubscribe();
-  }, []);
-  useEffect(() => { if (uid) { const t = setInterval(() => load(), 5000); return () => clearInterval(t); } }, [uid]);
+  }, [sb]);
+
+  useEffect(() => {
+    if (!uid) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      await load(uid);
+      if (!stopped) timer = setTimeout(poll, 5000);
+    }
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      loadRequest.current?.abort();
+    };
+  }, [uid, load]);
 
   async function authenticate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,45 +186,72 @@ export default function Seller() {
 
   async function submit(e: FormEvent<HTMLFormElement>, run: (f: FormData) => Promise<{ error: { message: string } | null }>, ok = "Saved") {
     e.preventDefault();
+    if (formBusy) return false;
     const form = e.currentTarget;
-    setNote("Working");
-    const { error } = await run(new FormData(form));
-    setNote(error ? error.message : ok);
-    if (!error) { form.reset(); load(); }
+    const fields = new FormData(form);
+    setFormBusy(true);
+    setNote("");
+    try {
+      const { error } = await run(fields);
+      if (error) {
+        setNote(error.message);
+        return false;
+      }
+      form.reset();
+      setNote(ok);
+      await load(uid);
+      return true;
+    } catch {
+      setNote("Unable to save your changes. Please try again.");
+      return false;
+    } finally {
+      setFormBusy(false);
+    }
   }
-  async function act(i: Item, action: "paid" | "release") {
-    const { data } = await sb.auth.getSession();
-    const r = await fetch("/api/items/" + i.id, { method: "POST", headers: { Authorization: "Bearer " + data.session?.access_token }, body: JSON.stringify({ action, holdId: i.held_by }) });
-    setNote(r.ok ? "Updated" : (await r.json()).error);
-    load();
-  }
-  async function remove(i: Item) {
-    const warning = i.held_by ? " This will also cancel its active hold." : "";
-    if (!window.confirm(`Remove "${i.title}" from your shop?${warning}`)) return;
 
-    setRemovingId(i.id);
+  async function updateItem(item: Item, action: ItemAction) {
+    if (pending) return;
+    if (action === "remove") {
+      const warning = state(item) === "On hold" ? " This will also cancel its active hold." : "";
+      if (!window.confirm(`Remove "${item.title}" from your shop?${warning}`)) return;
+    }
+
+    setPending({ id: item.id, action });
     setNote("");
     try {
       const { data, error } = await sb.auth.getSession();
       if (error || !data.session) {
-        setNote("Your session expired. Sign in again to remove this dress.");
+        setNote("Your session expired. Sign in again to manage your pieces.");
         return;
       }
-      const response = await fetch(`/api/items/${i.id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      const response = await fetch(`/api/items/${item.id}`, {
+        method: action === "remove" ? "DELETE" : "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: action === "remove" ? undefined : JSON.stringify({ action, holdId: item.held_by }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setNote(result.error || "Unable to remove this dress. Please try again.");
-        return;
+        setNote(result.error || "Unable to update this piece. Please try again.");
+      } else {
+        const message = action === "remove" ? "Piece removed from your wardrobe." : action === "paid" ? "Marked as paid." : "Hold released.";
+        setNote(result.warning || message);
       }
-      setItems(current => current.filter(item => item.id !== i.id));
-      setNote(result.warning || "Dress removed from your shop.");
+      await load(uid);
     } catch {
       setNote("Network error. Check your connection and try again.");
     } finally {
-      setRemovingId("");
+      setPending(null);
+    }
+  }
+
+  async function copyShopLink() {
+    if (!shop) return;
+    const url = new URL(`/s/${shop.id}`, location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNote("Shop link copied.");
+    } catch {
+      window.prompt("Copy your shop link", url);
     }
   }
 
@@ -217,77 +298,55 @@ export default function Seller() {
     </main>;
   }
 
+  if (shop && data) return <Dashboard
+    key={shop.id}
+    shop={shop}
+    items={data.items}
+    holds={data.holds}
+    note={note}
+    loadError={loadError}
+    formBusy={formBusy}
+    authBusy={authBusy}
+    pending={pending}
+    onSignOut={signOut}
+    onCopy={copyShopLink}
+    onAction={updateItem}
+    onAdd={event => submit(event, async fields => {
+      const title = String(fields.get("title")).trim();
+      if (!title) return { error: { message: "Enter a name for this piece." } };
+      const path = `${uid}/${crypto.randomUUID()}.jpg`;
+      const storage = sb.storage.from("items");
+      const photo = await shrink(fields.get("photo") as File);
+      const upload = await storage.upload(path, photo, { contentType: "image/jpeg" });
+      if (upload.error) return upload;
+      return await sb.from("items").insert({
+        shop_id: shop.id,
+        title,
+        price: Number(fields.get("price")),
+        image_url: storage.getPublicUrl(path).data.publicUrl,
+      });
+    }, "Piece published to your wardrobe.")}
+  />;
+
   return <main className="seller-dashboard">
     <header className="dashboard-nav">
       <a className="site-wordmark" href="/">Thrift <span>Mirror</span><i aria-hidden="true">®</i></a>
       <button className="dashboard-signout" type="button" onClick={signOut} disabled={authBusy}>Sign out <span aria-hidden="true">↗</span></button>
     </header>
     {note && <p className="dashboard-message" role="status">{note}</p>}
-    {!shop ? <section className="setup-shell">
-      <p className="section-eyebrow"><span /> FIRST THINGS FIRST</p>
-      <h1>Let&apos;s make a home for your finds.</h1>
-      <p>Give your shop a name and a way for buyers to reach you.</p>
-      <form className="seller-form" onSubmit={e => submit(e, async f => await sb.from("shops").insert({ name: f.get("name"), whatsapp: String(f.get("wa")).replace(/\D/g, "").replace(/^0/, "234") }))}>
-        <label>Shop name<input name="name" placeholder="The Sunday Rail" required /></label>
-        <label>WhatsApp number<input name="wa" type="tel" autoComplete="tel" placeholder="Your number" required /></label>
-        <button className="button-primary">Open your shop <span aria-hidden="true">↗</span></button>
-      </form>
-    </section> : <>
-      <section className="dashboard-heading">
-        <div>
-          <p className="section-eyebrow"><span /> SELLER STUDIO <span className="auth-eyebrow-divider">/</span> YOUR RAIL</p>
-          <h1>{shop.name}</h1>
-          <p>One-of-one pieces, ready for their next chapter.</p>
-        </div>
-        <button className="button-primary" type="button" onClick={() => { navigator.clipboard.writeText(`${location.origin}/s/${shop.id}`); setNote("Link copied"); }}>
-          Copy shop link <span aria-hidden="true">↗</span>
-        </button>
-      </section>
-
-      <div className="dashboard-grid">
-        <section className="inventory-compose">
-          <div className="dashboard-section-heading"><span className="interaction-index">+</span><div><h2>Add to the rail</h2><p>Each piece gets one chance to be found.</p></div></div>
-          <form className="seller-form" onSubmit={e => submit(e, async f => {
-            const path = `${uid}/${crypto.randomUUID()}.jpg`;
-            const up = await sb.storage.from("items").upload(path, await shrink(f.get("photo") as File), { contentType: "image/jpeg" });
-            if (up.error) return up;
-            return await sb.from("items").insert({ shop_id: shop.id, title: f.get("title"), price: Number(f.get("price")), image_url: sb.storage.from("items").getPublicUrl(path).data.publicUrl });
-          }, "Item added")}>
-            <label>Photo<input name="photo" type="file" accept="image/*" required /></label>
-            <label>Piece name<input name="title" placeholder="What makes it special?" required /></label>
-            <label>Price in naira<input name="price" type="number" min="1" placeholder="0" required /></label>
-            <button className="button-primary">Add piece <span aria-hidden="true">↗</span></button>
-          </form>
-        </section>
-
-        <section className="seller-inventory">
-          <div className="inventory-heading">
-            <div><p className="section-eyebrow"><span /> YOUR COLLECTION</p><h2>On the rail</h2></div>
-            <span className="item-count">{items.length} {items.length === 1 ? "PIECE" : "PIECES"}</span>
-          </div>
-          {!items.length && <div className="inventory-empty"><span aria-hidden="true">✳</span><h3>Your rail is waiting.</h3><p>Add your first one-of-one piece to get started.</p></div>}
-          <div className="inventory-list">{items.map(i => {
-            const h = holds.find(x => x.id === i.held_by);
-            return <article className="inventory-item" key={i.id}>
-              <img src={i.image_url} alt="" />
-              <div className="inventory-item-info">
-                <span className={`product-status status-${state(i).toLowerCase().replace(" ", "-")}`}><span />{state(i)}</span>
-                <h3>{i.title}</h3>
-                <p>₦{i.price.toLocaleString()}{h && !i.sold ? ` · ${h.name}, ${h.phone}${state(i) === "Available" ? " (expired)" : ""}` : ""}</p>
-                {!i.sold && <div className="inventory-actions">
-                  <button type="button" onClick={() => act(i, "paid")}>Paid</button>
-                  {i.held_by && <button type="button" className="release-action" onClick={() => act(i, "release")}>Release</button>}
-                </div>}
-                <div className="inventory-actions">
-                  <button type="button" className="remove-action" onClick={() => remove(i)} disabled={removingId === i.id}>
-                    {removingId === i.id ? "Removing…" : "Remove dress"}
-                  </button>
-                </div>
-              </div>
-            </article>;
-          })}</div>
-        </section>
-      </div>
-    </>}
+    <section className="setup-shell">
+      {data ? <>
+        <h1>Open your wardrobe</h1>
+        <p>Give your shop a name and add the WhatsApp number buyers can use to reach you.</p>
+        <form className="seller-form" onSubmit={event => submit(event, async fields => await sb.from("shops").insert({
+          name: String(fields.get("name")).trim(),
+          whatsapp: String(fields.get("wa")).replace(/\D/g, "").replace(/^0/, "234"),
+        }))}>
+          <label>Shop name<input name="name" placeholder="The Sunday Rail" required /></label>
+          <label>WhatsApp number<input name="wa" type="tel" autoComplete="tel" placeholder="Your number" required /></label>
+          <button className="button-primary" disabled={formBusy}>{formBusy ? "Opening…" : "Open your shop"} <span aria-hidden="true">↗</span></button>
+        </form>
+      </> : <><h1>Seller Studio</h1><p role="status">{loadError || "Loading your shop…"}</p></>}
+    </section>
   </main>;
 }
