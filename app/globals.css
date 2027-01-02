@@ -113,11 +113,21 @@ button.hold{background:var(--tag);color:var(--ink)}button:disabled{opacity:.6}:f
 
 .storefront,.item-page{max-width:1320px;width:100%;min-height:100vh;margin:0 auto;padding:24px clamp(18px,4vw,56px)}
 .storefront>.public-nav,.item-nav{min-height:54px}
-.store-heading{padding:72px 0 36px}
+.store-heading{position:relative;isolation:isolate;overflow:hidden;margin:34px 0 58px;padding:clamp(30px,6vw,72px);border:1px solid #e6e7ef;border-radius:10px;background:linear-gradient(115deg,#fff 58%,#f0f1f8)}
+.store-heading::after{position:absolute;z-index:-1;top:-112px;right:13%;width:310px;aspect-ratio:1;border:1px solid rgb(35 47 114 / 12%);border-radius:50%;content:""}
+.store-heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:32px}
+.store-heading-copy{max-width:760px}
 .store-heading .section-eyebrow{margin-bottom:18px}
-.store-heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
-.store-heading h1{margin:0;font-size:clamp(3rem,7vw,6rem);line-height:.98;letter-spacing:-.07em}
-.store-heading-row p{margin:16px 0 0;color:#666b80}
+.store-heading h1{margin:0;font-size:clamp(3rem,8vw,7rem);line-height:.92;letter-spacing:-.075em}
+.store-heading-copy>p:last-child{max-width:520px;margin:20px 0 0;color:#666b80;font-size:1.04rem;line-height:1.7}
+.store-summary{flex:none;min-width:172px;padding:17px 19px;border-radius:8px;background:var(--indigo);color:white;display:grid;gap:2px}
+.store-summary span{font-size:.62rem;font-weight:800;letter-spacing:.12em}
+.store-summary strong{color:var(--tag);font-size:2.2rem;line-height:1.1;letter-spacing:-.06em}
+.store-collection{padding-bottom:8px}
+.collection-heading{margin-bottom:25px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.collection-heading .section-eyebrow{margin-bottom:9px}
+.collection-heading h2{margin:0;font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.1;letter-spacing:-.05em}
+.collection-heading>p{max-width:310px;margin:0;color:#666b80;font-size:.88rem;line-height:1.6}
 .item-count{flex:none;padding:9px 12px;border:1px solid #dfe1ec;border-radius:99px;color:#666b80;font-size:.66rem;font-weight:800;letter-spacing:.1em}
 .rail{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .tag{
@@ -216,6 +226,9 @@ button.hold{background:var(--tag);color:var(--ink)}button:disabled{opacity:.6}:f
 .inventory-actions{margin-top:10px;display:flex;gap:8px}
 .inventory-actions button{padding:7px 11px;font-size:.75rem}
 .inventory-actions .release-action{background:#eeeff5;color:var(--ink)}
+.inventory-actions .remove-action{border:1px solid #ead8d7;background:#fff;color:#9b4540}
+.inventory-actions .remove-action:hover{background:#fbf0ef}
+.inventory-actions button:disabled{cursor:wait;opacity:.6}
 
 .seller-auth{
   max-width:1440px;
@@ -403,9 +416,14 @@ button.text-button.auth-switch-action{margin-left:5px;font-size:inherit}
   .how-step h3{margin-top:8px}
   .home-footer{padding:24px 2px 6px;align-items:flex-start;flex-direction:column;gap:10px}
   .storefront,.item-page,.seller-dashboard{padding:16px}
-  .store-heading{padding:54px 0 28px}
-  .store-heading-row{align-items:flex-start;flex-direction:column;gap:16px}
+  .store-heading{margin:25px 0 40px;padding:30px 24px}
+  .store-heading::after{top:-78px;right:-110px;width:230px}
+  .store-heading-row{align-items:flex-start;flex-direction:column;gap:24px}
   .store-heading h1{font-size:clamp(3rem,13vw,4.4rem)}
+  .store-heading-copy>p:last-child{font-size:.95rem}
+  .store-summary{min-width:155px}
+  .collection-heading{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:18px}
+  .collection-heading>p{font-size:.82rem}
   .rail{gap:12px}
   .tag{padding-bottom:14px}
   .tag-title,.tag>b{padding-right:11px;padding-left:11px}

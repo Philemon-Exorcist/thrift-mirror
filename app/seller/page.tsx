@@ -38,6 +38,7 @@ export default function Seller() {
   const [note, setNote] = useState("");
   const [authMode, setAuthMode] = useState<AuthMode>("sign-in");
   const [authBusy, setAuthBusy] = useState(false);
+  const [removingId, setRemovingId] = useState("");
 
   function clearSellerState() {
     setUid("");
@@ -142,6 +143,35 @@ export default function Seller() {
     const r = await fetch("/api/items/" + i.id, { method: "POST", headers: { Authorization: "Bearer " + data.session?.access_token }, body: JSON.stringify({ action, holdId: i.held_by }) });
     setNote(r.ok ? "Updated" : (await r.json()).error);
     load();
+  }
+  async function remove(i: Item) {
+    const warning = i.held_by ? " This will also cancel its active hold." : "";
+    if (!window.confirm(`Remove "${i.title}" from your shop?${warning}`)) return;
+
+    setRemovingId(i.id);
+    setNote("");
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error || !data.session) {
+        setNote("Your session expired. Sign in again to remove this dress.");
+        return;
+      }
+      const response = await fetch(`/api/items/${i.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setNote(result.error || "Unable to remove this dress. Please try again.");
+        return;
+      }
+      setItems(current => current.filter(item => item.id !== i.id));
+      setNote(result.warning || "Dress removed from your shop.");
+    } catch {
+      setNote("Network error. Check your connection and try again.");
+    } finally {
+      setRemovingId("");
+    }
   }
 
   if (!uid) {
@@ -248,6 +278,11 @@ export default function Seller() {
                   <button type="button" onClick={() => act(i, "paid")}>Paid</button>
                   {i.held_by && <button type="button" className="release-action" onClick={() => act(i, "release")}>Release</button>}
                 </div>}
+                <div className="inventory-actions">
+                  <button type="button" className="remove-action" onClick={() => remove(i)} disabled={removingId === i.id}>
+                    {removingId === i.id ? "Removing…" : "Remove dress"}
+                  </button>
+                </div>
               </div>
             </article>;
           })}</div>

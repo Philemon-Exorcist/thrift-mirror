@@ -22,23 +22,36 @@ export default async function Shop({ params }: { params: Promise<{ shop: string 
       <span className="nav-note">A RAIL OF RARE FINDS</span>
     </header>
     <section className="store-heading">
-      <p className="section-eyebrow"><span /> THE SELLER&apos;S RAIL</p>
       <div className="store-heading-row">
-        <div>
+        <div className="store-heading-copy">
+          <p className="section-eyebrow"><span /> THE SELLER&apos;S RAIL</p>
           <h1>{s.name}</h1>
-          <p>One-of-one pieces, picked with care. When it&apos;s gone, it&apos;s gone.</p>
+          <p>A considered collection of one-of-one finds, ready for a second life.</p>
         </div>
-        <span className="item-count">{items?.length ?? 0} {(items?.length ?? 0) === 1 ? "PIECE" : "PIECES"}</span>
+        <div className="store-summary">
+          <span>THE COLLECTION</span>
+          <strong>{items?.length ?? 0}</strong>
+          <span>{(items?.length ?? 0) === 1 ? "ONE-OF-ONE PIECE" : "ONE-OF-ONE PIECES"}</span>
+        </div>
       </div>
     </section>
-    {!items?.length
-      ? <section className="shop-empty"><span aria-hidden="true">✳</span><h2>The rail is taking a breather.</h2><p>Check back soon for something special.</p></section>
-      : <div className="rail">{items.map(i =>
-        <a key={i.id} href={`/i/${i.id}`} className="tag">
-          <div className="tag-image"><img src={i.image_url} alt={i.title} /><span className="tag-status">{state(i)}</span></div>
-          <span className="tag-title">{i.title}</span>
-          <b>₦{i.price.toLocaleString()}</b>
-        </a>)}</div>}
+    <section className="store-collection" aria-labelledby="collection-title">
+      <div className="collection-heading">
+        <div>
+          <p className="section-eyebrow"><span /> SELECTED FOR YOU</p>
+          <h2 id="collection-title">Find your next favourite.</h2>
+        </div>
+        <p>Every piece is unique. If it speaks to you, take a closer look.</p>
+      </div>
+      {!items?.length
+        ? <div className="shop-empty"><span aria-hidden="true">✳</span><h2>The rail is taking a breather.</h2><p>Check back soon for something special.</p></div>
+        : <div className="rail">{items.map(i =>
+          <a key={i.id} href={`/i/${i.id}`} className="tag">
+            <div className="tag-image"><img src={i.image_url} alt={i.title} /><span className="tag-status">{state(i)}</span></div>
+            <span className="tag-title">{i.title}</span>
+            <b>₦{i.price.toLocaleString()}</b>
+          </a>)}</div>}
+    </section>
     <footer className="route-footer"><a href="/">Made for the rare find <span aria-hidden="true">↗</span></a></footer>
   </main>;
 }
